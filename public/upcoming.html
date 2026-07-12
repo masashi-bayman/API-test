@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>次の配信予定 オーバーレイ</title>
+<style>
+  /* OBSのブラウザソース用。休憩中の画面や待機画面に重ねる想定 */
+  html, body { margin: 0; background: transparent; overflow: hidden; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Noto Sans JP", "Yu Gothic", sans-serif;
+    color: #fff;
+  }
+  #panel {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    min-width: 520px;
+    max-width: 760px;
+    background: rgba(10, 14, 18, .88);
+    border: 1px solid rgba(255,255,255,.12);
+    border-radius: 14px;
+    padding: 20px 28px 24px;
+    filter: drop-shadow(0 8px 24px rgba(0,0,0,.5));
+  }
+  h1 {
+    margin: 0 0 4px;
+    font-size: 20px;
+    letter-spacing: .08em;
+    color: #3da9fc;
+  }
+  #title { font-size: 13px; color: #9db2c4; margin: 0 0 14px; }
+  ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+  li {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    background: rgba(255,255,255,.05);
+    border-radius: 8px;
+    padding: 10px 14px;
+  }
+  li:first-child { background: rgba(61,169,252,.15); border: 1px solid rgba(61,169,252,.4); }
+  .num {
+    font-size: 13px;
+    font-weight: 900;
+    color: #9db2c4;
+    min-width: 3.5em;
+  }
+  li:first-child .num { color: #3da9fc; }
+  .names { flex: 1; font-size: 19px; font-weight: bold; }
+  .meta { font-size: 12px; color: #9db2c4; white-space: nowrap; }
+  .empty { color: #9db2c4; font-size: 15px; padding: 8px 0; }
+</style>
+</head>
+<body>
+<div id="panel">
+  <h1>UP NEXT — 次の配信予定</h1>
+  <p id="title"></p>
+  <ol id="list"></ol>
+</div>
+
+<script>
+(() => {
+  let reconnectDelay = 500;
+
+  function connect() {
+    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+    const ws = new WebSocket(`${proto}://${location.host}/ws`);
+    ws.onclose = () => {
+      setTimeout(connect, reconnectDelay);
+      reconnectDelay = Math.min(reconnectDelay * 2, 5000);
+    };
+    ws.onopen = () => { reconnectDelay = 500; };
+    ws.onmessage = (ev) => {
+      const msg = JSON.parse(ev.data);
+      if (msg.type === 'state') render(msg.state);
+    };
+  }
+
+  function render(s) {
+    document.getElementById('title').textContent = s.broadcast.title;
+    const ol = document.getElementById('list');
+    ol.innerHTML = '';
+    const items = s.upcoming.slice(0, 5);
+    if (!items.length) {
+      const li = document.createElement('li');
+      li.className = 'empty';
+      li.textContent = '予定は準備中です';
+      ol.appendChild(li);
+      return;
+    }
+    items.forEach((u, i) => {
+      const li = document.createElement('li');
+      const num = document.createElement('span');
+      num.className = 'num';
+      num.textContent = i === 0 ? 'NEXT' : `#${i + 1}`;
+      const names = document.createElement('span');
+      names.className = 'names';
+      names.textContent = `${u.p1 || '未定'} vs ${u.p2 || '未定'}`;
+      const meta = document.createElement('span');
+      meta.className = 'meta';
+      meta.textContent = [u.pool, u.round].filter(Boolean).join(' / ');
+      li.append(num, names, meta);
+      ol.appendChild(li);
+    });
+  }
+
+  connect();
+})();
+</script>
+</body>
+</html>

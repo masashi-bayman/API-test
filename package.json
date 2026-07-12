@@ -1,0 +1,14 @@
+{
+  "name": "tournament-broadcast-api",
+  "version": "0.1.0",
+  "description": "トーナメント配信の現在状況をWebから一括管理し、OBS等のオーバーレイへリアルタイム反映するツール",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.21.2",
+    "ws": "^8.18.0"
+  }
+}
