@@ -65,8 +65,13 @@ function scheduleSave() {
     saveTimer = null;
     fs.mkdir(DATA_DIR, { recursive: true }, (err) => {
       if (err) return console.error('保存失敗:', err);
-      fs.writeFile(STATE_FILE, JSON.stringify(state, null, 2), (err2) => {
-        if (err2) console.error('保存失敗:', err2);
+      // 書いている途中で落ちてもファイルが壊れないよう、別名に書いてから入れ替える
+      const tmp = `${STATE_FILE}.tmp`;
+      fs.writeFile(tmp, JSON.stringify(state, null, 2), (err2) => {
+        if (err2) return console.error('保存失敗:', err2);
+        fs.rename(tmp, STATE_FILE, (err3) => {
+          if (err3) console.error('保存失敗:', err3);
+        });
       });
     });
   }, 300);
@@ -96,7 +101,7 @@ function applyUpdate(patch) {
     changed = true;
   }
   if (Array.isArray(patch.upcoming)) {
-    state.upcoming = patch.upcoming.slice(0, 100).map((u) => ({
+    state.upcoming = patch.upcoming.filter((u) => u && typeof u === 'object').slice(0, 100).map((u) => ({
       id: str(u.id, '') || randomId(),
       pool: str(u.pool, ''),
       round: str(u.round, ''),
@@ -169,6 +174,8 @@ function commit() {
 }
 
 wss.on('connection', (ws) => {
+  // 壊れた通信が1つ来ただけでサーバーごと落ちないように受け止める（接続は ws が閉じる）
+  ws.on('error', (err) => console.warn('WebSocket エラー:', err.message));
   ws.send(JSON.stringify({ type: 'state', rev, state }));
   ws.on('message', (data) => {
     let msg;
@@ -177,6 +184,7 @@ wss.on('connection', (ws) => {
     } catch {
       return;
     }
+    if (!msg || typeof msg !== 'object') return;
     if (msg.type === 'update' && applyUpdate(msg.payload)) {
       commit();
     } else if (msg.type === 'ping') {
